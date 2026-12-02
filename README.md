@@ -1,4 +1,6 @@
-# FPV Racer
+# Signal Faible
+
+(ancien nom : FPV Racer ; le dossier et l'URL restent `fpv-racer`)
 
 Simulateur de drone FPV 3D dans le navigateur : acro, rates Betaflight, propwash, tunnels, bando, course et suivi de voitures en drift.
 
@@ -30,13 +32,13 @@ Simulateur de drone FPV 3D dans le navigateur : acro, rates Betaflight, propwash
 
 ## Lancer en local
 
-Aucune installation : ouvrez `index.html` dans un navigateur, ou servez le dossier :
+Aucune installation : ouvrez `index.html` dans un navigateur, ou servez le dossier `web/` :
 
 ```bash
-python -m http.server 8000
+npx --yes http-server . -p 5180 -c-1 -o
 ```
 
-puis allez sur http://localhost:8000 (dans le dossier `web/` de Mes Projets : http://localhost:8000/loisirs/fpv-racer/).
+puis http://localhost:5180/loisirs/fpv-racer/
 
 ## Structure
 
@@ -61,8 +63,9 @@ Fait partie de [Mes Projets](https://yoannservices.github.io/) · [Portfolio](ht
 
 Résumé de ce que fait le code, tenu à jour à chaque modification : le lire suffit pour vérifier une information sans relire tout le jeu.
 
-- **Menu** : bloc titre commun (`hk-brief`, carte `hk-card`, fond `hk-scrim` de `assets/game-menu.css`) posé directement dans `index.html` ; onglets, drone et mode de vol propres au jeu ; pied Réglages + commandes via `data-foot`.
+- **Menu** : pleine largeur, en-tête, onglets Vol, Drone, Image, Contrôles, Aide ; zone défilante et pied fixe avec « Jouer ». Vol : deux colonnes (session, drone). ↑ ↓ changent de ligne, ← → changent la valeur ou l'onglet, la souris survole avec le curseur « > ». Pause (Échap ou MENU) : « Continuer ». Image : ombres et limite de 30 images/s appliquées ; qualité et distance enregistrées mais non lues.
 - **Code** : scripts classiques `js/settings.js`, `input.js`, `physics.js`, `world.js`, `targets.js` (voitures à suivre), `fx.js`, `ui.js`, `main.js`, chargés par `three-compat.js` (`data-scripts`).
+- **DA** (passe 2, « Signal Faible ») : sobre, univers de l'OSD de drone. Cadre noir (`#goggles`), OSD VT323 pour les chiffres et libellés, texte long en JetBrains Mono (14 px minimum). Accent ambre désaturé, réservé au curseur, à la sélection et au bouton Jouer. Fond de l'accueil : le rendu 3D du jeu, assombri, sans flou. Fichiers : `style.css`, `index.html` (menu), `js/ui.js` (navigation, onglets, réglages Image).
 - **Drone** : `assets/models/fpv-drone.glb` (un seul maillage : hélices non séparées), `fitGLB(len = 0,36 × P.size)`, abaissé de 0,25 × len. Le châssis procédural est purgé sauf ses hélices et disques de flou, recalés sur les hélices du modèle à (±0,105 ; −0,004 ; ±0,123) (cotes mesurées) : ce sont eux qui tournent (`drone.props`, boucle principale).
 - **Voitures suivies** (`targets.js`) : `ferrari-458.glb`, `fitGLB(4.53, 0)`, roues préparées par `rigWheels` avant de retourner le modèle (`rotation.y = π`, avant du jeu sur −Z), puis `poseWheel(w, c.spin, braquage)`. Carrosserie `Material.001` teintée par voiture.
 - **Caméras (C)** : Caméra FPV ; Vue poursuite (distance 0,9 + 0,9 × taille, hauteur 0,3 + 0,3 × taille) ; Vue pilote (LOS, depuis le sol).

@@ -12,11 +12,12 @@ const UI = (() => {
   function save() { Settings.save(); onChange(); }
 
   // ── Onglets ──
-  $$('.tab').forEach(t => t.addEventListener('click', () => {
-    $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    $$('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t.dataset.tab));
-    if (t.dataset.tab === 'rates') drawRates();
-  }));
+  function showPane(name) {
+    $$('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+    $$('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
+    if (name === 'quad') drawRates();
+  }
+  $$('.tab').forEach(t => t.addEventListener('click', () => showPane(t.dataset.tab)));
 
   // ── Mode & drone ──
   function refreshCards() {
@@ -29,7 +30,7 @@ const UI = (() => {
   $$('#quadCards .card').forEach(c => c.addEventListener('click', () => { S().quad = c.dataset.quad; refreshCards(); save(); }));
   $$('#fmodeSeg button').forEach(b => b.addEventListener('click', () => { S().flightMode = b.dataset.v; refreshCards(); save(); }));
   $('#goBtn').addEventListener('click', () => onStart());
-  $('#pauseBtn').addEventListener('click', () => open());
+  $('#pauseBtn').addEventListener('click', () => { open(); $('#pauseBtn').blur(); });
 
   // ── Champs simples ──
   const fmt = {
@@ -45,12 +46,27 @@ const UI = (() => {
     upd();
     el.addEventListener('input', () => { S()[k] = +el.value; upd(); save(); });
   });
-  const selects = { crash: 'crash', battery: 'battery', video: 'video', airmode: 'airmode', signalLoss: 'signalLoss', shadows: 'shadows', osdOn: 'osd', touchMode: 'touch' };
+  const selects = { crash: 'crash', battery: 'battery', video: 'video', airmode: 'airmode', signalLoss: 'signalLoss', osdOn: 'osd', touchMode: 'touch' };
   Object.entries(selects).forEach(([id, k]) => {
     const el = document.getElementById(id);
     el.value = String(S()[k]);
     el.addEventListener('change', () => { const v = el.value; S()[k] = /^\d+$/.test(v) ? +v : v; save(); });
   });
+
+  // ── Image : qualité partagée (assets/quality.js). Les ombres écrivent aussi S().shadows, lu par main.js ──
+  import(new URL('../../assets/quality.js', location.href).href).then(m => {
+    const Q = m.Q;
+    const put = (id, v) => { document.getElementById(id).value = v; };
+    put('qMode', Q.mode); put('qShadows', Q.shadows ? '1' : '0'); put('qDist', Q.dist); put('qSmall', Q.small ? '1' : '0'); put('qFps', Q.fps30 ? '1' : '0');
+    const on = (id, fn) => document.getElementById(id).addEventListener('change', e => {
+      fn(e.target.value); m.save(); dispatchEvent(new CustomEvent('gamesettings', { detail: { ...Q } }));
+    });
+    on('qMode', v => { Q.mode = v; });
+    on('qShadows', v => { Q.shadows = v === '1'; S().shadows = +v; save(); });
+    on('qDist', v => { Q.dist = v; });
+    on('qSmall', v => { Q.small = v === '1'; });
+    on('qFps', v => { Q.fps30 = v === '1'; });
+  }).catch(e => console.warn('Réglages Image non chargés', e));
 
   // ── Rates ──
   const rp = $('#ratePreset');
@@ -133,7 +149,7 @@ const UI = (() => {
     if (!menu.hidden) {
       const pad = Input.pad();
       const st = $('#padStatus');
-      st.textContent = pad ? '🎮 ' + pad.id.replace(/\s*\(.*\)\s*/g, ' ').trim().slice(0, 48) : 'Aucune manette · clavier';
+      st.textContent = pad ? pad.id.replace(/\s*\(.*\)\s*/g, ' ').trim().slice(0, 48) : 'Aucune manette · clavier';
       st.classList.toggle('on', !!pad);
       if (pad) {
         const m = S().map;
@@ -155,12 +171,46 @@ const UI = (() => {
   }
   requestAnimationFrame(live);
 
-  function open() { menu.hidden = false; refreshCards(); document.body.classList.add('paused'); }
+  // ── Navigation OSD : Haut/Bas entre les lignes, Gauche/Droite change la valeur ou la page ──
+  let started = false;
+  const navItems = () => [...menu.querySelectorAll('.tabs .tab, .pane.on button, .pane.on select, .pane.on input, .om-foot button')]
+    .filter(el => el.getClientRects().length && !el.disabled);
+  menu.addEventListener('keydown', e => {
+    const el = document.activeElement, list = navItems(), i = list.indexOf(el);
+    if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+      e.preventDefault(); e.stopPropagation();
+      const n = list[(Math.max(i, 0) + (e.code === 'ArrowDown' ? 1 : -1) + list.length) % list.length];
+      if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); }
+    } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      const d = e.code === 'ArrowRight' ? 1 : -1;
+      if (!el) return;
+      if (el.classList.contains('tab')) { const t = list.filter(x => x.classList.contains('tab')), n = t[(t.indexOf(el) + d + t.length) % t.length]; n.click(); n.focus({ preventScroll: true }); }
+      else if (el.tagName === 'SELECT') { const k = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + d)); if (k === el.selectedIndex) return; el.selectedIndex = k; el.dispatchEvent(new Event('change')); }
+      else if (el.type === 'range') { d > 0 ? el.stepUp() : el.stepDown(); el.dispatchEvent(new Event('input')); }
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    } else if (e.code === 'Space' && el && el.tagName === 'BUTTON') e.stopPropagation(); // clic natif gardé ; Input ne bloque pas l'espace
+  });
+  // la souris déplace le curseur « > »
+  menu.addEventListener('pointerover', e => {
+    const t = e.target.closest('button, select, input');
+    if (t && t !== document.activeElement && !t.disabled && t.getClientRects().length) t.focus({ preventScroll: true });
+  });
+
+  function open() {
+    menu.hidden = false; refreshCards(); document.body.classList.add('paused');
+    document.body.classList.toggle('home', !started);
+    showPane('fly');
+    $('#omTitle').textContent = started ? 'Pause' : 'Signal Faible';
+    $('#goBtn').textContent = started ? 'Continuer' : 'Jouer';
+    $('#goBtn').focus({ preventScroll: true });
+  }
   function close() { menu.hidden = true; Input.cancelLearn(); if (calOn) $('#calBtn').click(); document.body.classList.remove('paused'); }
 
   refreshCards();
   return {
     init(o) { onStart = o.onStart; onChange = o.onChange || onChange; },
+    setStarted(v) { started = v; document.body.classList.toggle('home', !v); },
     open, close,
     get isOpen() { return !menu.hidden; },
   };

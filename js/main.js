@@ -143,7 +143,7 @@
       track.good = track.zone = track.score = track.bestStreak = 0;
     }
     sessionKey = key; started = true; running = true;
-    $('#goBtn').textContent = 'Reprendre';
+    UI.setStarted(true);
     UI.close();
     Sound.start();
   }
@@ -375,7 +375,8 @@
   function hideMarker() { mark.style.display = 'none'; arrow.style.display = 'none'; }
 
   // ── OSD ──
-  const O = { bat: $('#oBat'), mah: $('#oMah'), lq: $('#oLq'), rssi: $('#oRssi'), warn: $('#oWarn'), spd: $('#oSpd'), alt: $('#oAlt'), mode: $('#oMode'), thr: $('#oThr'), time: $('#oTime') };
+  const O = { bat: $('#oBat'), mah: $('#oMah'), lq: $('#oLq'), rssi: $('#oRssi'), warn: $('#oWarn'), spd: $('#oSpd'), alt: $('#oAlt'), mode: $('#oMode'), thr: $('#oThr'), time: $('#oTime'), hor: $('#oHor'), hdg: $('#oHdg') };
+  const _eul = new THREE.Euler(), _fwd = new V3();
   const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   let osdAcc = 0;
   function updateOsd(dt, inp) {
@@ -401,6 +402,12 @@
     setT(O.thr, 'THR ' + String(Math.round(inp.thrCmd * 100)).padStart(3, ' ') + '%');
     const tt = Math.floor(flightTime);
     setT(O.time, String(Math.floor(tt / 60)).padStart(2, '0') + ':' + String(tt % 60).padStart(2, '0'));
+    // horizon : tangage = décalage vertical, roulis = rotation ; cap = direction du nez
+    _eul.setFromQuaternion(st.q, 'YXZ');
+    const pitchDeg = Math.max(-45, Math.min(45, _eul.x * 180 / Math.PI));
+    O.hor.style.transform = `translate(-50%, calc(-50% + ${(pitchDeg * innerHeight * 0.012).toFixed(1)}px)) rotate(${_eul.z.toFixed(3)}rad)`;
+    _fwd.set(0, 0, -1).applyQuaternion(st.q);
+    setT(O.hdg, 'HDG ' + String(Math.round((Math.atan2(_fwd.x, -_fwd.z) * 180 / Math.PI + 360) % 360) % 360).padStart(3, '0'));
   }
   let hudAcc = 0;
   function updateHud(dt) {
@@ -462,8 +469,13 @@
   // ── Boucle ──
   let last = performance.now(), t = 0;
   const HZ = 240;
+  // Limite 30 images/s (réglage Image) : on saute les trames trop proches, le temps reste juste
+  let cap30 = false;
+  try { cap30 = !!JSON.parse(localStorage.getItem('site.quality.v2') || 'null')?.fps30; } catch (e) { /* ignore */ }
+  addEventListener('gamesettings', e => { cap30 = !!e.detail.fps30; });
   function frame(now) {
     requestAnimationFrame(frame);
+    if (cap30 && now - last < 31) return;
     const rawDt = (now - last) / 1000;
     const dt = Math.min(0.05, rawDt); last = now;
     t += dt;
