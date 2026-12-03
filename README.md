@@ -1,10 +1,10 @@
 # Signal Faible
 
-(ancien nom : FPV Racer ; le dossier et l'URL restent `fpv-racer`)
+(ancien nom : FPV Racer ; le dossier et l'URL restent `signal-faible`)
 
 Simulateur de drone FPV 3D dans le navigateur : acro, rates Betaflight, propwash, tunnels, bando, course et suivi de voitures en drift.
 
-**▶ Démo en ligne : [https://yoannservices.github.io/fpv-racer/](https://yoannservices.github.io/fpv-racer/)**
+**▶ Démo en ligne : [https://yoannservices.github.io/signal-faible/](https://yoannservices.github.io/signal-faible/)**
 
 ## Fonctionnalités
 
@@ -38,7 +38,7 @@ Aucune installation : ouvrez `index.html` dans un navigateur, ou servez le dossi
 npx --yes http-server . -p 5180 -c-1 -o
 ```
 
-puis http://localhost:5180/loisirs/fpv-racer/
+puis http://localhost:5180/loisirs/signal-faible/
 
 ## Structure
 
